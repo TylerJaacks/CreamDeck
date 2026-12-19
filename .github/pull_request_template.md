@@ -1,6 +1,6 @@
 Please tick as appropriate:
-- [ ] I have tested this code on a Steam Deck or on a Linux PC with Decky Loader installed
-- [ ] My changes generate no new errors/warnings (`pnpm run build`, `pnpm exec tsc --noEmit`, and `python -m unittest discover -s tests` all pass)
+- [ ] I have tested this code in a Steam client with Millennium installed
+- [ ] My changes generate no new errors/warnings (`pnpm run build`, `pnpm run typecheck` and `pnpm test` all pass)
 - [ ] This is a bugfix/hotfix
 - [ ] This is a new feature
 

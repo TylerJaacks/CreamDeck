@@ -1,9 +1,9 @@
-import { FileSelectionType, openFilePicker, toaster } from "@decky/api";
-import { Focusable, GamepadButton } from "@decky/ui";
+import { GamepadButton, toaster } from "millennium";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button, C, Icons } from "../components/ui";
+import { Button, C, Focusable, Icons } from "../components/ui";
 import { clearLog, errorText, exportLog, getLog, getLogExportDirectory, logFrontend, type LogEntry } from "../utils/backend";
 import { useTranslations } from "../utils/i18n";
+import { pickFolder } from "../utils/steam";
 
 const LIMIT = 500;
 
@@ -34,12 +34,9 @@ export default function LogPanel() {
   }, [entries]);
 
   const exportFile = async () => {
-    let folder: string;
-    try {
-      const start = await getLogExportDirectory().catch(() => "/home");
-      const picked = await openFilePicker(FileSelectionType.FOLDER, start, false, true);
-      folder = picked.realpath || picked.path;
-    } catch { return; } // Picker closed.
+    const start = await getLogExportDirectory().catch(() => "");
+    const folder = await pickFolder(start, t.export);
+    if (!folder) return; // Picker closed.
     try { toast(t.exported(await exportLog(folder))); }
     catch (reason) { toast(errorText(reason)); } // The backend logs the failed export.
   };

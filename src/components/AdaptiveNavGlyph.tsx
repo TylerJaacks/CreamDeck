@@ -1,8 +1,8 @@
-import { createModuleMapping, type Export, fakeRenderComponent, findModuleByExport, type Module } from "@decky/ui";
+import { createModuleMapping, type Export, fakeRenderComponent, findModuleByExport, type Module } from "millennium";
 import type { ComponentType } from "react";
 
 // Steam's own controller-glyph component. It takes Steam's button numbers, not
-// @decky/ui's GamepadButton: A=0, B=1, X=2, Y=3, D-pad left/right/up/down=4/5/6/7,
+// the library's GamepadButton: A=0, B=1, X=2, Y=3, D-pad left/right/up/down=4/5/6/7,
 // menu (≡)=11. With a keyboard it shows the matching key's name instead.
 export const NAV_BUTTON = { A: 0, B: 1, X: 2, Y: 3, LEFT: 4, RIGHT: 5, UP: 6, DOWN: 7, MENU: 11 } as const;
 

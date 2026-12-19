@@ -1,8 +1,7 @@
-import { toaster } from "@decky/api";
-import { ConfirmModal, Focusable, showModal, Spinner } from "@decky/ui";
+import { ConfirmModal, Spinner, toaster } from "millennium";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { C, Dot, Icons, PulseDot, PageStyle } from "../components/ui";
+import { C, Dot, Focusable, Icons, PulseDot, PageStyle } from "../components/ui";
 import { applicableIds } from "../domain/gamePage";
 import { unlockerLabel } from "../domain/display";
 import { useGamePage } from "../hooks/useGamePage";
@@ -11,6 +10,7 @@ import { useAppDetails, useWineDllOverride } from "../hooks/useWineDllOverride";
 import { setWineDllOverride } from "../utils/wineDllOverride";
 import { installDlcUnlocker, logUserAction, uninstallDlcUnlocker } from "../utils/backend";
 import { useTranslations } from "../utils/i18n";
+import { openModal } from "../utils/steam";
 import AboutTab from "./AboutTab";
 import DlcTab from "./DlcTab";
 import InstallTab, { LocationModal } from "./InstallTab";
@@ -30,7 +30,15 @@ function initialTab(): Tab {
   return TABS.includes(suffix as Tab) ? suffix as Tab : "dlc";
 }
 
-export default function CreamDeckPage({ appId }: { appId: string | null }) {
+interface Props {
+  appId: string | null;
+  /** Shown inside a dialog (desktop client) rather than as a Big Picture page. */
+  embedded?: boolean;
+  /** Leaves the page: closes the dialog. Big Picture navigates back instead. */
+  onClose?: () => void;
+}
+
+export default function CreamDeckPage({ appId, embedded, onClose }: Props) {
   const t = useTranslations();
   const game = useGamePage(appId, t.operationError);
   const { page, draft, loading, busy, needsRefresh } = game;
@@ -41,8 +49,10 @@ export default function CreamDeckPage({ appId }: { appId: string | null }) {
   const launch = useWineDllOverride(Number(appId), draft.proxyDll, !!page?.found && draft.proxy, details, setLaunchBusy);
   const installed = !!page?.installed;
   const status = page?.file_status;
-  // Decided by the game's current compatibility tool, not by its platforms.
-  const unsupported = details.compatTool === "";
+  // Windows runs the games natively. On Linux they need Proton: that is decided
+  // by the game's current compatibility tool, not by its platforms.
+  const proton = update?.platform === "linux";
+  const unsupported = proton && details.compatTool === "";
   const blocked = busy || launchBusy || loading || needsRefresh;
   const name = page?.name || "";
 
@@ -60,13 +70,13 @@ export default function CreamDeckPage({ appId }: { appId: string | null }) {
       return;
     }
     notify(wasInstalled ? t.toastApplied(name) : t.toastInstalled(name), t.toastDlcOn(ids.length));
-    // A proxy DLL only loads with its DLL override, so add it right away.
-    if (draft.proxy && !launch.enabled && launch.editable) void launch.toggle(true);
+    // Under Proton a proxy DLL only loads with its DLL override, so add it right away.
+    if (proton && draft.proxy && !launch.enabled && launch.editable) void launch.toggle(true);
   };
 
   const uninstall = () => {
     if (!appId) return;
-    showModal(<ConfirmModal strTitle={t.uninstall} strDescription={t.uninstallConfirm}
+    openModal(<ConfirmModal strTitle={t.uninstall} strDescription={t.uninstallConfirm}
       strOKButtonText={t.uninstall} strCancelButtonText={t.cancel} bDestructiveWarning
       onOK={async () => {
         const proxyDll = page?.proxy_dll;
@@ -76,8 +86,8 @@ export default function CreamDeckPage({ appId }: { appId: string | null }) {
         const kept = outcome.result.preserved_files?.length ?? 0;
         notify(t.toastUninstalled(name), kept ? t.toastKept(kept) : t.toastRestored);
         // The proxy DLL is gone, so take back the DLL override this plugin added for it.
-        if (proxyDll) await removeLaunchOverride(proxyDll);
-      }} />, window);
+        if (proton && proxyDll) await removeLaunchOverride(proxyDll);
+      }} />);
   };
 
   const removeLaunchOverride = async (proxyDll: string) => {
@@ -96,10 +106,10 @@ export default function CreamDeckPage({ appId }: { appId: string | null }) {
 
   const chooseLocation = () => {
     if (!page?.found) return;
-    showModal(<LocationModal page={page} onChoose={async directory => {
+    openModal(<LocationModal page={page} onChoose={async directory => {
       const error = await game.load(directory);
       if (error) notify(t.chooseLocation, error);
-    }} />, window);
+    }} />);
   };
 
   const discard = () => game.setDraft(previous => ({ ...previous, enabledIds: page?.enabled_dlc_ids ?? [] }));
@@ -130,7 +140,7 @@ export default function CreamDeckPage({ appId }: { appId: string | null }) {
       <div style={{ fontSize: 12, color: C.muted, letterSpacing: ".5px" }}>CreamDeck</div>
       <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25, color: C.white, overflowWrap: "anywhere" }}>{name || " "}</div>
       <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.5, display: "flex", flexDirection: "column" }}>
-        {typeof details.compatTool === "string" && <span style={{ color: unsupported ? C.orange : C.light }}>
+        {proton && typeof details.compatTool === "string" && <span style={{ color: unsupported ? C.orange : C.light }}>
           {unsupported ? t.noCompatTool : details.compatToolName}</span>}
         {appId && <span>{t.appId(appId)}</span>}
       </div>
@@ -156,18 +166,18 @@ export default function CreamDeckPage({ appId }: { appId: string | null }) {
   let content: ReactNode;
   if (!appId) content = <Message>{t.noAppId}</Message>;
   else if (loading && !page) content = <Message><Spinner style={{ width: 32, height: 32 }} /></Message>;
-  else if (unsupported && tab !== "about") content = <UnsupportedTab onRecheck={details.reload} />;
+  else if (unsupported && tab !== "about") content = <UnsupportedTab onRecheck={details.reload} onBack={onClose} />;
   else if (!page?.found) content = <Message>{game.error ? <>{t.loadFailed}<br />{game.error}</> : t.gameNotInstalled}</Message>;
   else if (tab === "dlc") content = <DlcTab game={game} blocked={blocked} onInstall={() => { void install(); }}
     onDiscard={discard} onChooseLocation={chooseLocation} onTab={setTab} />;
   else if (tab === "install") content = <InstallTab page={page} draft={draft} setDraft={game.setDraft}
-    disabled={blocked} launch={launch} onChooseLocation={chooseLocation} onTab={setTab} />;
+    disabled={blocked} launch={proton ? launch : undefined} onChooseLocation={chooseLocation} onTab={setTab} />;
   else if (tab === "maintenance") content = <MaintenanceTab page={page} preserved={game.preserved} disabled={blocked}
     onRecheck={() => { void game.recheck(); }} onUninstall={uninstall} />;
-  else content = <AboutTab appId={appId} compatTool={details.compatToolName} />;
+  else content = <AboutTab appId={appId} compatTool={proton ? details.compatToolName : ""} />;
 
-  return <div className="creamdeck-page cd-font" style={{ position: "absolute", inset: 0, paddingTop: PAGE_TOP_OFFSET,
-    paddingBottom: PAGE_BOTTOM_OFFSET, boxSizing: "border-box", background: C.page, color: C.text, display: "flex" }}>
+  return <div className="creamdeck-page cd-font" style={{ position: "absolute", inset: 0,
+    paddingTop: embedded ? 0 : PAGE_TOP_OFFSET, paddingBottom: embedded ? 0 : PAGE_BOTTOM_OFFSET, boxSizing: "border-box", background: C.page, color: C.text, display: "flex" }}>
     <PageStyle />
     <Focusable flow-children="row" style={{ flex: "1 1 auto", minWidth: 0, minHeight: 0, display: "flex" }}>
       {nav}

@@ -57,14 +57,14 @@ body:
 
   - type: input
     attributes:
-      label: SteamOS version
-      placeholder: "SteamOS 3.6.x"
+      label: Operating system
+      placeholder: "Windows 11, or a Linux distribution and version"
     validations:
       required: true
 
   - type: input
     attributes:
-      label: Decky Loader version
+      label: Millennium version
       placeholder: v3.x.x
     validations:
       required: true
@@ -80,7 +80,7 @@ body:
   - type: textarea
     attributes:
       label: CreamDeck log file
-      description: "Open CreamDeck from the Quick Access menu, go to Logs and press Export. The file is saved to ~/Downloads as creamdeck-log-<date>-<time>.log; drag it into this box to attach it. Home folders and keys are already masked in it."
+      description: "Open the CreamDeck panel in Millennium, go to Logs and press Export. The file is saved to the folder you choose as creamdeck-log-<date>-<time>.log; drag it into this box to attach it. Home folders and keys are already masked in it."
       placeholder: Drag creamdeck-log-YYYYmmdd-HHMMSS.log here
     validations:
       required: true

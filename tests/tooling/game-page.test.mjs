@@ -3,7 +3,7 @@ import test from "node:test";
 import fs from "node:fs";
 import ts from "typescript";
 
-// Compile only the pure domain module, without importing Decky runtime bindings.
+// Compile only the pure domain module, without importing Steam runtime bindings.
 const source = fs.readFileSync(new URL("../../src/domain/gamePage.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } });
 const { configurationForPage, selectUnlocker, proxyChoices, filterDlcs, selectVisible, sameIds, defaultSelection,

@@ -1,14 +1,15 @@
-import { Focusable, ModalRoot, Navigation, showModal } from "@decky/ui";
+import { ModalRoot } from "millennium";
 import qrcode from "qrcode-generator";
 import { useMemo } from "react";
 import type { ReactNode } from "react";
 import { AVATAR } from "../assets/avatar";
 import { LOGO } from "../assets/logo";
 import { DECKYDSH_LOGO, RECOMMENDED_LOGO } from "../assets/recommended";
-import { Button, C, Icons, Main, SectionLabel, PageStyle, VersionLine } from "../components/ui";
+import { Button, C, Focusable, Icons, Main, SectionLabel, PageStyle, VersionLine } from "../components/ui";
 import { readmeUrl } from "../domain/readme";
 import { RELEASES_URL, REPOSITORY_URL, useUpdateInfo } from "../hooks/useUpdateInfo";
 import { useLanguage, useTranslations } from "../utils/i18n";
+import { openLink, openModal } from "../utils/steam";
 import LogPanel from "./LogPanel";
 
 const AUTHOR = "ProSS及时行乐";
@@ -24,13 +25,10 @@ const CREDITS = [
   { name: "SmokeAPI", author: "acidicoala" },
 ];
 
-// Steam's built-in browser; B returns to this page.
-export const openLink = (url: string) => Navigation.NavigateToExternalWeb(url);
-
 // A new-issue link with the plugin, system and game details filled in.
 export function feedbackUrl(version: string, os: string, proton: string, appId: string): string {
   // Kept short: every character makes the on-screen QR code denser.
-  const body = [`CreamDeck v${version}`, os || "unknown OS", proton || "no Proton", `AppID ${appId}`,
+  const body = [`CreamDeck v${version} (Millennium)`, os || "unknown OS", proton || "no Proton", `AppID ${appId}`,
     "Attach: About > Logs > Export"].join("\n");
   return `${ISSUES_URL}?${new URLSearchParams({ body })}`;
 }
@@ -95,13 +93,13 @@ export default function AboutTab({ appId, compatTool }: { appId: string; compatT
 
         <div style={row}>
           <img src={LOGO} alt="" width={40} height={40} style={{ flex: "0 0 40px", borderRadius: 8 }} />
-          <RowText title="CreamDeck" description={t.deckyPlugin} />
+          <RowText title="CreamDeck" description={t.millenniumPlugin} />
           {version && <span aria-label={t.version} style={{ flex: "0 0 auto", fontSize: 12 }}>
             <VersionLine current={version} latest={update?.latest} label={t.latestVersion} onOpen={() => openLink(RELEASES_URL)} /></span>}
         </div>
         <Focusable flow-children="row" style={{ ...row, borderBottom: `1px solid ${C.line}` }}>
           <RowText title={t.feedback} description={t.feedbackDescription} />
-          <LinkButton icon={Icons.github()} onClick={() => showModal(<FeedbackModal url={feedback} />, window)}>{t.feedbackIssue}</LinkButton>
+          <LinkButton icon={Icons.github()} onClick={() => openModal(<FeedbackModal url={feedback} />)}>{t.feedbackIssue}</LinkButton>
         </Focusable>
 
         <SectionLabel top={6}>{t.credits}</SectionLabel>

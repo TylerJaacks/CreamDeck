@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 
-// Exercise the actual patched render/update callbacks without Steam or Decky.
+// Exercise the actual patched render/update callbacks without Steam or Millennium.
 function menuHarness(appid = 123, window = {}) {
   let items = [];
   let navigated;
@@ -29,7 +29,6 @@ function menuHarness(appid = 123, window = {}) {
     findModuleByExport: () => ({ factory: function () { /* navigator: */ } }),
     fakeRenderComponent: () => ({ type: Library }),
     findInReactTree: find, findInTree: find,
-    Navigation: { Navigate: (route) => { navigated = route; } },
     afterPatch(target, key, callback) {
       const original = target[key];
       target[key] = function (...args) { return callback(args, original.apply(this, args)); };
@@ -44,7 +43,8 @@ function menuHarness(appid = 123, window = {}) {
   vm.runInNewContext(outputText, {
     module, exports: module.exports, window,
     require(name) {
-      if (name === "@decky/ui") return ui;
+      if (name === "millennium") return ui;
+      if (name === "./views/GameDialog") return { openGamePage: (id) => { navigated = `/creamdeck/${id}`; } };
       if (name === "react/jsx-runtime") return { jsx: (type, props, key) => ({ type, props, key }) };
       return {};
     },
@@ -191,42 +191,26 @@ function loadLookup(ui) {
   const module = { exports: {} };
   vm.runInNewContext(outputText, {
     module, exports: module.exports, window: {},
-    require(name) { return name === "@decky/ui" ? { findModuleByExport: () => undefined, ...ui } : {}; },
+    require(name) { return name === "millennium" ? { findModuleByExport: () => undefined, ...ui } : {}; },
   });
   return module.exports.findLibraryContextMenu;
 }
 
-class ScopedMenu { render() {} GetTargetApps() {} BuildManageSubmenu() {} }
-
-test("ES-module Steam clients: the menu class is found in Decky's module scopes", () => {
-  class Other { render() {} }
-  const unreadable = { get broken() { throw new ReferenceError("not initialized"); } };
-  const find = loadLookup({
-    moduleScopes: new Map([["library.js", { a: Other, b: 1 }], ["bad.js", unreadable], ["chunk.js", { c: null, d: ScopedMenu }]]),
-  });
-  assert.equal(find(), ScopedMenu);
-});
-
-test("a failing webpack lookup falls back to the module scopes", () => {
-  const find = loadLookup({
-    findModuleByExport() { throw new Error("Steam changed"); },
-    moduleScopes: new Map([["chunk.js", { d: ScopedMenu }]]),
-  });
-  assert.equal(find(), ScopedMenu);
-});
-
-test("the webpack menu is used when both lookups find one", () => {
+test("the menu is found through the module that names its class", () => {
   class WebpackMenu { render() {} }
   const find = loadLookup({
     findModuleByExport: () => ({ factory: function () { /* navigator: */ } }),
     fakeRenderComponent: () => ({ type: WebpackMenu }),
-    moduleScopes: new Map([["chunk.js", { d: ScopedMenu }]]),
   });
   assert.equal(find(), WebpackMenu);
 });
 
-test("a subclass of the menu is not taken for the menu", () => {
-  class Derived extends ScopedMenu {}
-  const find = loadLookup({ moduleScopes: new Map([["chunk.js", { d: Derived }]]) });
-  assert.equal(find(), undefined);
+test("a missing or failing lookup finds no menu", () => {
+  assert.equal(loadLookup({})(), undefined);
+  assert.equal(loadLookup({ findModuleByExport() { throw new Error("Steam changed"); } })(), undefined);
+  // Something without a render method is not the menu.
+  assert.equal(loadLookup({
+    findModuleByExport: () => ({ factory: function () { /* navigator: */ } }),
+    fakeRenderComponent: () => ({ type: {} }),
+  })(), undefined);
 });

@@ -105,6 +105,8 @@ const translations: Translations = {
   method: "安装方式",
   directDescription: "默认 · 不改启动项 · 验证完整性会撤掉",
   proxyDescription: "原文件不动 · 需启动项",
+  directDescriptionNative: "默认 · 验证完整性会撤掉",
+  proxyDescriptionNative: "原文件不动",
   proxyFile: "代理文件",
   proxyFileDescription: "游戏先加载它，再转给真 DLL",
   launchOption: "Proton 启动项",
@@ -193,6 +195,8 @@ const translations: Translations = {
   gcmDescription: "修改器管理",
   dshDescription: "DeepSeek AI 助手",
   deckyPlugin: "Decky 插件",
+  millenniumPlugin: "Millennium 插件",
+  rightClick: "右键",
 
   installedGames: "装了解锁器的游戏",
   gameMeta: (unlocker, method, count) => `${unlocker} · ${method} · ${count} 个 DLC`,

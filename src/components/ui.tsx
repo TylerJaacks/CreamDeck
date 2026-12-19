@@ -1,8 +1,11 @@
-import { DialogButton, Focusable } from "@decky/ui";
+import { DialogButton, Focusable as SteamFocusable } from "millennium";
+import type { FocusableProps } from "millennium";
+import { useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { pageWindow } from "../domain/display";
 import { adaptiveNavGlyph } from "./AdaptiveNavGlyph";
 import { useLanguage } from "../utils/i18n";
+import { useGamepadUI } from "../utils/steam";
 
 export const C = {
   text: "#dcdedf",
@@ -24,6 +27,24 @@ export const C = {
   page: "linear-gradient(180deg, #0e141b 0%, #151c24 100%)",
   mono: "ui-monospace, Menlo, Consolas, monospace",
 };
+
+type ActivateHandler = NonNullable<FocusableProps["onActivate"]>;
+
+// Steam's Focusable, usable with a mouse too. `onActivate` is the controller's
+// A button; the desktop client clicks instead, so one handler serves both. Where
+// Steam reports a single press both ways, the second report is ignored.
+export function Focusable({ onActivate, onClick, className, ...rest }: FocusableProps) {
+  const last = useRef(0);
+  const activate = onActivate && ((event: Parameters<ActivateHandler>[0]) => {
+    const now = Date.now();
+    if (now - last.current < 120) return;
+    last.current = now;
+    onActivate(event);
+  });
+  const classes = [className, activate && "cd-click"].filter(Boolean).join(" ") || undefined;
+  return <SteamFocusable {...rest} className={classes} onActivate={activate}
+    onClick={onClick ?? (activate as unknown as FocusableProps["onClick"])} />;
+}
 
 // Buttons keep Steam's own focus and hover look: the custom colors only apply
 // while the control is idle. Custom rows get a matching highlight.
@@ -50,7 +71,10 @@ export const STYLES = `
 .cd-btn.cd-page-marked.cd-page-current.DialogButton:not(.gpfocus):not(:hover):not(:disabled) { background: ${C.blue};
   color: ${C.white}; box-shadow: none; }
 .cd-focus { outline: none; transition: background-color .12s; }
+.cd-click { cursor: pointer; }
+.cd-click[aria-disabled="true"] { cursor: default; }
 .cd-focus.gpfocus { background-color: rgba(255,255,255,.14) !important; }
+.cd-focus.cd-click:hover:not([aria-disabled="true"]) { background-color: rgba(255,255,255,.09); }
 .cd-tab.gpfocus { background-color: rgba(255,255,255,.2) !important; color: ${C.white} !important; }
 .cd-search { flex: 0 1 240px; min-width: 120px; }
 .cd-search .DialogInputLabelGroup { margin: 0; }
@@ -128,7 +152,9 @@ export function NavGlyph({ button, fallback }: { button: number; fallback: strin
     color: C.text, fontSize: 11, fontWeight: 700, flex: "0 0 auto" }}>{fallback}</span>;
 }
 
+// The controller button that also triggers an action; nothing with a mouse.
 export function Glyph({ letter, light }: { letter: string; light?: boolean }) {
+  if (!useGamepadUI()) return null;
   return <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center",
     width: 20, height: 20, borderRadius: 10, background: light ? "rgba(255,255,255,.92)" : C.secondary, color: "#0e141b",
     fontSize: 12, fontWeight: 700, flex: "0 0 20px" }}>{letter}</span>;
@@ -159,7 +185,7 @@ export function Button({ children, onClick, disabled, variant = "secondary", sma
 }
 
 // A length that grows with the viewport height: `min` px on a short screen (600px tall, e.g. a
-// scaled VM window) up to `max` px on a full Steam Deck screen (800px tall).
+// small window) up to `max` px at 800px tall, the layout's reference height.
 export function fluid(min: number, max: number): string {
   if (min === max) return `${min}px`;
   return `clamp(${min}px, calc(${min}px + (100vh - 600px) * ${(max - min) / 200}), ${max}px)`;

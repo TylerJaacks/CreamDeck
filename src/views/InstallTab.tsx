@@ -1,17 +1,13 @@
-import { openFilePicker } from "@decky/api";
-import type { FileSelectionType } from "@decky/api";
-import { DialogButton, Dropdown, Focusable, ModalRoot } from "@decky/ui";
+import { DialogButton, Dropdown, ModalRoot } from "millennium";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { Button, C, fluid, Icons, Main, PageTitle, SectionLabel, PageStyle, Switch, toneStyle } from "../components/ui";
+import { Button, C, fluid, Focusable, Icons, Main, PageTitle, SectionLabel, PageStyle, Switch, toneStyle } from "../components/ui";
 import { Configuration, proxyChoices, selectUnlocker } from "../domain/gamePage";
 import { apiDll, targetBits } from "../domain/display";
 import type { LaunchState } from "../hooks/useWineDllOverride";
 import type { GamePage } from "../utils/backend";
 import { useTranslations } from "../utils/i18n";
+import { pickFolder } from "../utils/steam";
 import type { Tab } from "./CreamDeckPage";
-
-// FileSelectionType is a declared const enum, so its value cannot be imported.
-const FOLDER = 1 as FileSelectionType;
 
 // Spacing shrinks on short screens so every option fits without scrolling.
 const ROW_PAD = `${fluid(6, 11)} 14px`;
@@ -22,7 +18,8 @@ interface Props {
   draft: Configuration;
   setDraft: Dispatch<SetStateAction<Configuration>>;
   disabled: boolean;
-  launch: LaunchState;
+  /** The Proton DLL override; undefined on Windows, where a proxy DLL needs none. */
+  launch?: LaunchState;
   onChooseLocation: () => void;
   onTab: (tab: Tab) => void;
 }
@@ -68,8 +65,8 @@ export default function InstallTab({ page, draft, setDraft, disabled, launch, on
       <SectionLabel top={SECTION_TOP} bottom={fluid(4, 6)}>{t.method}</SectionLabel>
       <Choices label={t.method} disabled={frozen || choices.length === 0} value={draft.proxy ? "proxy" : "direct"}
         onChange={value => setDraft(previous => ({ ...previous, proxy: value === "proxy" }))}
-        options={[{ value: "direct", title: t.direct, note: t.directDescription },
-          { value: "proxy", title: t.proxy, note: t.proxyDescription }]} />
+        options={[{ value: "direct", title: t.direct, note: launch ? t.directDescription : t.directDescriptionNative },
+          { value: "proxy", title: t.proxy, note: launch ? t.proxyDescription : t.proxyDescriptionNative }]} />
 
       <div style={{ height: fluid(4, 10), flex: "0 0 auto" }} />
       <Row dim={!draft.proxy}>
@@ -81,7 +78,7 @@ export default function InstallTab({ page, draft, setDraft, disabled, launch, on
           rgOptions={(choices.length ? choices : ["version"]).map(name => ({ data: name, label: `${name}.dll` }))}
           onChange={option => setDraft(previous => ({ ...previous, proxyDll: option.data }))} /></div>
       </Row>
-      <LaunchRow launch={launch} proxy={draft.proxy} dll={draft.proxyDll} disabled={disabled} />
+      {launch && <LaunchRow launch={launch} proxy={draft.proxy} dll={draft.proxyDll} disabled={disabled} />}
     </Focusable>
   </Main>;
 }
@@ -172,7 +169,7 @@ function LaunchRow({ launch, proxy, dll, disabled }: { launch: LaunchState; prox
     onActivate={() => { if (!disabled && !launch.saving) void launch.toggle(!launch.enabled); }}>{body}</Focusable>;
 }
 
-// Choose the folder that holds steam_api(64).dll: a detected one or one picked in Decky's folder browser.
+// Choose the folder that holds steam_api(64).dll: a detected one or one picked in a folder dialog.
 export function LocationModal({ page, onChoose, closeModal }: { page: GamePage; onChoose: (directory: string) => void; closeModal?: () => void }) {
   const t = useTranslations();
   const choose = (directory: string) => { closeModal?.(); onChoose(directory); };
@@ -182,12 +179,8 @@ export function LocationModal({ page, onChoose, closeModal }: { page: GamePage; 
     // The backend accepts any absolute path inside the game installation.
     const start = page.target_directory && page.target_directory !== "."
       ? `${page.game_directory}/${page.target_directory}` : page.game_directory;
-    try {
-      const picked = await openFilePicker(FOLDER, start, false, true);
-      choose(picked.realpath || picked.path);
-    } catch {
-      // Closing the picker is not an error.
-    }
+    const picked = await pickFolder(start, t.chooseLocation);
+    if (picked) choose(picked);
   };
   return <ModalRoot closeModal={closeModal} className="cd-font">
     <PageStyle />

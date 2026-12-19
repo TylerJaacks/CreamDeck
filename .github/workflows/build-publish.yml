@@ -2,10 +2,8 @@ name: Build & Publish
 
 # Manually-triggered: bumps package.json's version (patch/minor/major, per the
 # chosen release_type — semantic versioning starting from 1.0.0), commits and
-# tags that bump on the triggering branch, then builds the plugin and
-# publishes it as a GitHub Release, packaged the way Decky Loader's "install
-# from zip" expects — a single zip whose only top-level entry is a folder
-# named after the plugin. The `notes` input becomes the release's summary
+# tags that bump on the triggering branch, then builds the Millennium plugin
+# (a starlight .star archive) and publishes it as a GitHub Release. The `notes` input becomes the release's summary
 # line — fill it in with what actually changed; left blank, it falls back to
 # a generic "routine build" line instead of naming a real change.
 
@@ -53,10 +51,9 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.14'
+      # The backend tests run the Lua code in Neovim's LuaJIT.
+      - name: Install Neovim
+        run: sudo apt-get update && sudo apt-get install -y neovim
 
       - name: Bump version
         id: bump
@@ -76,6 +73,7 @@ jobs:
             p.version = '$NEW';
             fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n');
           "
+          node scripts/sync-version.mjs
           echo "version=$NEW" >> "$GITHUB_OUTPUT"
           echo "Bumping $CURRENT -> $NEW (${{ inputs.release_type }})"
 
@@ -84,7 +82,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add package.json
+          git add package.json millennium.toml
           git commit -m "Release v${{ steps.bump.outputs.version }}"
           git tag "v${{ steps.bump.outputs.version }}"
           git push origin HEAD:${{ github.ref_name }}
@@ -110,8 +108,8 @@ jobs:
           pnpm run typecheck
           pnpm test
 
-      - name: Package protected plugin
-        run: python scripts/package_release.py --output "CreamDeck.${{ steps.vars.outputs.tag }}.zip"
+      - name: Name the release file
+        run: cp build/creamdeck.star "CreamDeck.${{ steps.vars.outputs.tag }}.star"
 
       - name: Publish release
         uses: softprops/action-gh-release@v3
@@ -121,9 +119,8 @@ jobs:
           body: |
             ${{ inputs.notes || format('Routine build from commit `{0}`, no functional changes called out.', steps.release_commit.outputs.sha) }}
 
-            Install via Decky Loader's "Install from ZIP" option, or extract
-            `CreamDeck.${{ steps.vars.outputs.tag }}.zip` into your Decky plugins directory.
+            `CreamDeck.${{ steps.vars.outputs.tag }}.star` is the Millennium plugin archive.
           prerelease: ${{ inputs.prerelease }}
-          files: CreamDeck.${{ steps.vars.outputs.tag }}.zip
+          files: CreamDeck.${{ steps.vars.outputs.tag }}.star
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

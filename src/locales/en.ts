@@ -107,6 +107,9 @@ const translations = {
   method: "Install method",
   directDescription: "Default · No launch option · Verify integrity undoes it",
   proxyDescription: "Original file untouched · Needs a launch option",
+  // Windows loads a DLL beside the game by itself: no launch option either way.
+  directDescriptionNative: "Default · Verify integrity undoes it",
+  proxyDescriptionNative: "Original file untouched",
   proxyFile: "Proxy file",
   proxyFileDescription: "The game loads it first, then it forwards to the real DLL",
   launchOption: "Proton launch option",
@@ -206,6 +209,8 @@ const translations = {
   gcmDescription: "Cheat Manager",
   dshDescription: "DeepSeek AI assistant",
   deckyPlugin: "Decky plugin",
+  millenniumPlugin: "Millennium plugin",
+  rightClick: "Right-click",
 
   // Quick access
   installedGames: "Games with an unlocker",

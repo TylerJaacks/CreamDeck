@@ -1,7 +1,7 @@
-import { Focusable, TextField } from "@decky/ui";
+import { TextField } from "millennium";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { ActionBar, Button, C, fluid, Glyph, Icons, Main, Pager, Switch, SwitchRow, toneStyle } from "../components/ui";
+import { ActionBar, Button, C, fluid, Focusable, Glyph, Icons, Main, Pager, Switch, SwitchRow, toneStyle } from "../components/ui";
 import { filterDlcs, sameIds, selectionChanges, selectionLevel, selectVisible } from "../domain/gamePage";
 import { apiDll, shortName, targetBits, unlockerLabel } from "../domain/display";
 import type { useGamePage } from "../hooks/useGamePage";

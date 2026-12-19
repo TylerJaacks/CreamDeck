@@ -6,16 +6,10 @@ import {
   findInTree,
   findModuleByExport,
   MenuItem,
-  moduleScopes,
-  Navigation,
   type Patch,
-} from "@decky/ui";
+} from "millennium";
 import type { FC } from "react";
-
-declare module "@decky/ui" {
-  /** Decky 4 only: each ES module's top-level variables, keyed by file. */
-  export const moduleScopes: Map<string, Record<string, unknown>> | undefined;
-}
+import { openGamePage } from "./views/GameDialog";
 
 const MENU_ITEM_KEY = "creamdeck";
 const APP_PROPERTIES_ITEM = "AppProperties";
@@ -69,7 +63,7 @@ const spliceMenuItem = (children: any, appid: number) => {
     <MenuItem
       key={MENU_ITEM_KEY}
       onSelected={() => {
-        Navigation.Navigate(`/creamdeck/${appid}`);
+        openGamePage(appid);
       }}
     >
       CreamDeck
@@ -132,7 +126,7 @@ const contextMenuPatch = (LibraryContextMenu: any) => {
       return null;
     },
   };
-  patches.outer = afterPatch(LibraryContextMenu.prototype, "render", (_: Record<string, unknown>[], component: any) => {
+  patches.outer = afterPatch(LibraryContextMenu.prototype, "render", (_: unknown[], component: any) => {
     let appid: number | undefined;
     if (component._owner) {
       appid = component._owner.pendingProps.overview.appid;
@@ -195,16 +189,7 @@ const contextMenuPatch = (LibraryContextMenu: any) => {
   return patches;
 };
 
-const MENU_METHODS = ["render", "GetTargetApps", "BuildManageSubmenu"];
-const hasOwn = (target: object, key: string) => Object.prototype.hasOwnProperty.call(target, key);
-
-/** The menu class declares these methods itself; a subclass would only inherit them. */
-const isLibraryContextMenu = (value: unknown) => {
-  const proto = typeof value === "function" ? value.prototype : undefined;
-  return !!proto && MENU_METHODS.every((key) => hasOwn(proto, key) && typeof proto[key] === "function");
-};
-
-/** Webpack Steam clients export the menu factory from a module that names its class. */
+/** Steam exports the menu factory from a module that names its class. */
 const findWebpackMenu = () => {
   try {
     const module = findModuleByExport((e: Export) => e?.toString?.().includes("().LibraryContextMenu"));
@@ -212,38 +197,15 @@ const findWebpackMenu = () => {
     const menu = factory && fakeRenderComponent(factory as FC)?.type;
     return menu?.prototype?.render ? menu : undefined;
   } catch {
-    // An ES-module client has no such module; its menu is looked up next.
     return undefined;
   }
 };
 
 /**
- * Newer Steam clients load ES modules; Decky 4 lists their top-level variables in
- * `moduleScopes`. The menu class is no longer exported or named there, so it is
- * recognized by its own methods. A variable that cannot be read is skipped.
+ * Game context menu component, shared by the desktop library and Big Picture.
+ * There is no public API for it, so it is located through Steam's internals;
+ * undefined when it is not found.
  */
-const findScopedMenu = () => {
-  if (typeof moduleScopes?.values !== "function") return undefined;
-  for (const scope of Array.from(moduleScopes.values())) {
-    if (!scope || typeof scope !== "object") continue;
-    let names: string[];
-    try { names = Object.keys(scope); } catch { continue; }
-    for (const name of names) {
-      try {
-        const value = scope[name];
-        if (isLibraryContextMenu(value)) return value as any;
-      } catch {
-        // Unreadable, e.g. not initialized yet.
-      }
-    }
-  }
-  return undefined;
-};
-
-/**
- * Game context menu component. There is no public API for it, so it is located
- * through Steam's internals; undefined when neither lookup finds it.
- */
-export const findLibraryContextMenu = () => findWebpackMenu() ?? findScopedMenu();
+export const findLibraryContextMenu = () => findWebpackMenu();
 
 export default contextMenuPatch;

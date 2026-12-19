@@ -1,15 +1,14 @@
-import { toaster, useQuickAccessVisible } from "@decky/api";
-import { ConfirmModal, Focusable, Navigation, showModal, staticClasses } from "@decky/ui";
+import { ConfirmModal, staticClasses, toaster, useQuickAccessVisible } from "millennium";
 import { useEffect, useState } from "react";
 import { NAV_BUTTON } from "../components/AdaptiveNavGlyph";
-import { C, Icons, NavGlyph, PulseDot, PageStyle, VersionLine } from "../components/ui";
+import { C, Focusable, Icons, NavGlyph, PulseDot, PageStyle, VersionLine } from "../components/ui";
 import { unlockerLabel } from "../domain/display";
 import { refreshUpdate, RELEASES_URL, useUpdateInfo } from "../hooks/useUpdateInfo";
 import { InstalledGame, listInstalledGames, logFrontend, removeLeftover } from "../utils/backend";
 import { useTranslations } from "../utils/i18n";
+import { openLink, openModal, useGamepadUI } from "../utils/steam";
+import { openGamePage } from "./GameDialog";
 
-
-const open = (route: string) => { Navigation.Navigate(route); Navigation.CloseSideMenus(); };
 
 /**
  * The project logo in one colour: a game card with an open padlock and a row of contacts,
@@ -45,22 +44,25 @@ export function PluginIcon() {
 export function PanelTitle() {
   const t = useTranslations();
   const update = useUpdateInfo();
-  // Shrinks with the panel: Decky puts its back button beside this title.
-  return <div className={staticClasses.Title} style={{ flex: "1 1 auto", minWidth: 0, display: "flex", alignItems: "center",
+  // Shrinks with the panel: the plugin list puts its back button beside this title.
+  return <div className={staticClasses?.Title} style={{ flex: "1 1 auto", minWidth: 0, display: "flex", alignItems: "center",
     justifyContent: "space-between", gap: 8, paddingTop: 0, paddingRight: 0 }}>
     <div style={{ fontSize: 18, whiteSpace: "nowrap" }}>CreamDeck</div>
     {update && <VersionLine compact current={update.current} latest={update.latest} label={t.latestVersion}
-      onOpen={() => { Navigation.NavigateToExternalWeb(RELEASES_URL); Navigation.CloseSideMenus(); }} />}
+      onOpen={() => openLink(RELEASES_URL)} />}
   </div>;
 }
 
-// How to reach a game's CreamDeck page: Library, a game's options button, then the menu item.
+// How to reach a game's CreamDeck page: Library, a game's context menu (right-click,
+// or the options button on a controller), then the menu item.
 function HowTo() {
+  const t = useTranslations();
+  const gamepad = useGamepadUI();
   return <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 4, background: C.well,
     fontSize: 12, color: C.muted }}>
     {Icons.library()}
     {Icons.chevronRight(C.muted, 10)}
-    <NavGlyph button={NAV_BUTTON.MENU} fallback="≡" />
+    {gamepad ? <NavGlyph button={NAV_BUTTON.MENU} fallback="≡" /> : <span style={{ whiteSpace: "nowrap" }}>{t.rightClick}</span>}
     {Icons.chevronRight(C.muted, 10)}
     <span style={{ display: "inline-flex", fontSize: 16, color: C.blueText }}><LogoMark /></span>
     <span style={{ minWidth: 0, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>CreamDeck</span>
@@ -83,7 +85,7 @@ export default function QuickAccessPanel() {
   }, [visible]);
 
   // A game Steam no longer has can't be opened; the only thing left to do is clear it away.
-  const remove = (appId: string) => showModal(<ConfirmModal strTitle={t.removeLeftoverTitle(appId)}
+  const remove = (appId: string) => openModal(<ConfirmModal strTitle={t.removeLeftoverTitle(appId)}
     strDescription={t.removeLeftoverConfirm} strOKButtonText={t.removeLeftover} strCancelButtonText={t.cancel}
     bDestructiveWarning onOK={async () => {
       const notify = (title: string, body: string) => toaster.toast({ title, body, duration: 5000 });
@@ -96,7 +98,7 @@ export default function QuickAccessPanel() {
         logFrontend("error", `Remove leftovers of app ${appId}`, error);
         notify(t.toastFailed(t.appId(appId)), t.operationError());
       }
-    }} />, window);
+    }} />);
 
   return <Focusable flow-children="column" className="cd-font" style={{ display: "flex", flexDirection: "column", gap: 14, padding: "0 16px 16px 14px",
     color: C.text }}>
@@ -123,7 +125,7 @@ export default function QuickAccessPanel() {
               {Icons.trash()}{t.removeLeftover}</span>
           </Focusable>;
           return <Focusable key={game.app_id} role="listitem" className="cd-focus" style={style}
-            onActivate={() => open(`/creamdeck/${game.app_id}`)}>
+            onActivate={() => openGamePage(game.app_id)}>
             <div style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
               <div style={{ fontSize: 14, color: C.white, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{game.name}</div>
               {meta}

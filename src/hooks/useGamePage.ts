@@ -1,8 +1,11 @@
-﻿import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { GamePage, getGamePage, getDlcPage, logFrontend, OperationResult } from "../utils/backend";
 import { Configuration, configurationForPage, defaultSelection } from "../domain/gamePage";
 
 export type ActionOutcome = { ok: true; result: OperationResult } | { ok: false; error: string; refreshFailed?: boolean };
+
+// How many times one catalog load may go back for more DLC names.
+const NAME_ROUNDS = 20;
 
 export function useGamePage(appId: string | null, message: (code?: string) => string) {
   const [page, setPage] = useState<GamePage>();
@@ -87,18 +90,26 @@ export function useGamePage(appId: string | null, message: (code?: string) => st
     const token = generation.current;
     dlcLock.current = true; setDlcLoading(true); setDlcError("");
     try {
-      const result = await bounded(getDlcPage(appId, force), 35000);
-      if (token !== generation.current) return;
-      const dlcs = result.dlcs;
-      const previous = current.current;
-      if (dlcs && previous) {
-        publish({ ...previous, dlcs, dlc_updated_at: result.updated_at, dlc_cached: true });
-        // The first catalog for a never-installed game brings the default selection.
-        if (!previous.installed && !previous.has_record && !previous.dlcs?.length) {
-          setDraft(value => ({ ...value, enabledIds: defaultSelection(dlcs) }));
+      // The backend names DLC within a time budget per call. While names are still
+      // missing, ask again: each round shows what it has and continues from there.
+      let pending = Infinity;
+      for (let round = 0; round < NAME_ROUNDS; round++) {
+        const result = await bounded(getDlcPage(appId, force && round === 0), 35000);
+        if (token !== generation.current) return;
+        const dlcs = result.dlcs;
+        const previous = current.current;
+        if (dlcs && previous) {
+          publish({ ...previous, dlcs, dlc_updated_at: result.updated_at, dlc_cached: true });
+          // The first catalog for a never-installed game brings the default selection.
+          if (!previous.installed && !previous.has_record && !previous.dlcs?.length) {
+            setDraft(value => ({ ...value, enabledIds: defaultSelection(dlcs) }));
+          }
         }
+        if (!result.success) { setDlcError(translate.current(result.error_code)); break; }
+        const left = result.names_pending ?? 0;
+        if (left === 0 || left >= pending) break;
+        pending = left;
       }
-      if (!result.success) setDlcError(translate.current(result.error_code));
     } catch (e) {
       logFrontend("warning", `Load DLC catalog ${appId}`, e);
       if (token === generation.current) setDlcError(translate.current("catalog_unavailable"));

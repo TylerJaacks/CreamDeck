@@ -1,7 +1,6 @@
-import { Focusable } from "@decky/ui";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
-import { Button, C, Icons, Main, PageTitle, SectionLabel, StatusCard } from "../components/ui";
+import { Button, C, Focusable, Icons, Main, PageTitle, SectionLabel, StatusCard } from "../components/ui";
 import { apiDll, unlockerLabel } from "../domain/display";
 import type { FileReport, GamePage } from "../utils/backend";
 import { useTranslations } from "../utils/i18n";

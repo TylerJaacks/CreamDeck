@@ -30,5 +30,6 @@ export function useUpdateInfo(): UpdateInfo | undefined {
   return value;
 }
 
-export const REPOSITORY_URL = "https://github.com/Qiming-Liu/CreamDeck";
+// This Millennium port and its releases; the Decky original is credited on the About tab.
+export const REPOSITORY_URL = "https://github.com/TylerJaacks/CreamDeck";
 export const RELEASES_URL = `${REPOSITORY_URL}/releases`;

@@ -1,0 +1,32 @@
+[plugin]
+id = "creamdeck"
+name = "CreamDeck"
+# Kept equal to package.json by scripts/sync-version.mjs (runs before every build).
+version = "1.0.9"
+author = "Qiming-Liu"
+description = "Unlock a Steam game's DLC (SmokeAPI/CreamAPI) from its library context menu, in the desktop Steam client."
+
+[assets]
+# The bundled unlocker DLLs, and package.json for the plugin's own version.
+resources = ["resources/**/*", "package.json"]
+
+[backend]
+entry = "backend/main.lua"
+sources = ["backend/**/*.lua"]
+
+[frontend]
+entry = "src/index.tsx"
+
+[compiler]
+# "auto" installs the build into the detected Millennium plugins folder.
+output_path = "auto"
+
+[dev]
+auto_restart = true
+reload_steamui_when = "both"
+
+[logger]
+padding = 0
+backend_prefix = "BCK"
+frontend_prefix = "FRT"
+webview_prefix = "WEB"

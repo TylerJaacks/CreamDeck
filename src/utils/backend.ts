@@ -1,4 +1,19 @@
-import { callable } from "@decky/api";
+// Millennium's Lua backend exposes one function, `creamdeck_rpc` (backend/main.lua).
+// Every call names a method of backend/cd_rpc.lua and sends its arguments as a
+// JSON array; the answer is JSON too, so lists, nested objects and nulls arrive
+// exactly as the backend wrote them.
+type Answer<Result> = { ok: true; value: Result } | { ok: false; error: string };
+
+function remote<Args extends unknown[], Result>(method: string): (...args: Args) => Promise<Result> {
+  return async (...args: Args) => {
+    // Millennium's bridge decodes a JSON answer by itself; older ones hand over the text.
+    const raw: unknown = await backend.creamdeck_rpc(method, JSON.stringify(args));
+    const answer = (typeof raw === "string" ? JSON.parse(raw) : raw) as Answer<Result>;
+    if (!answer || typeof answer !== "object") throw new Error(`No answer from ${method}`);
+    if (!answer.ok) throw new Error(answer.error);
+    return answer.value;
+  };
+}
 
 export interface DlcInfo {
   id: string;
@@ -56,15 +71,18 @@ export interface OperationResult {
   bitness?: number;
 }
 
-export const getGamePage = callable<[app_id: string, target_directory?: string], GamePage>("get_game_page");
+export const getGamePage = remote<[app_id: string, target_directory?: string], GamePage>("get_game_page");
 export interface DlcPage extends OperationResult {
   dlcs?: DlcInfo[];
   updated_at?: number;
   cached?: boolean;
+  // DLC still listed by id: the backend looks names up within a time budget per
+  // call, and asking again continues where it stopped.
+  names_pending?: number;
 }
-export const getDlcPage = callable<[app_id: string, force: boolean], DlcPage>("get_dlc_page");
+export const getDlcPage = remote<[app_id: string, force: boolean], DlcPage>("get_dlc_page");
 
-export const installDlcUnlocker = callable<
+export const installDlcUnlocker = remote<
   [
     app_id: string,
     unlocker: string,
@@ -76,11 +94,11 @@ export const installDlcUnlocker = callable<
   OperationResult
 >("install_dlc_unlocker");
 
-export const uninstallDlcUnlocker = callable<[app_id: string], OperationResult>(
+export const uninstallDlcUnlocker = remote<[app_id: string], OperationResult>(
   "uninstall_dlc_unlocker",
 );
 
-export const forceCleanup = callable<[app_id: string], OperationResult>("force_cleanup");
+export const forceCleanup = remote<[app_id: string], OperationResult>("force_cleanup");
 
 export interface InstalledGame {
   app_id: string;
@@ -90,10 +108,10 @@ export interface InstalledGame {
   dlc_count: number;
 }
 
-export const listInstalledGames = callable<[], OperationResult & { games?: InstalledGame[] }>("list_installed_games");
+export const listInstalledGames = remote<[], OperationResult & { games?: InstalledGame[] }>("list_installed_games");
 // For a game Steam no longer has: drops the record and, when its folder is still
 // there with unchanged unlocker files, deletes those too.
-export const removeLeftover = callable<[app_id: string], OperationResult & { files_removed?: boolean }>("remove_leftover");
+export const removeLeftover = remote<[app_id: string], OperationResult & { files_removed?: boolean }>("remove_leftover");
 export interface LogEntry {
   time: string;
   level: string;
@@ -102,15 +120,16 @@ export interface LogEntry {
 }
 
 // These raise on failure; the caller shows the error.
-export const getLog = callable<[limit: number], LogEntry[]>("get_log");
-export const clearLog = callable<[], void>("clear_log");
-// Writes the log into `directory`; resolves to the file, e.g. "~/Downloads/creamdeck-log-20261110-120000.log".
-export const exportLog = callable<[directory: string], string>("export_log");
+export const getLog = remote<[limit: number], LogEntry[]>("get_log");
+export const clearLog = remote<[], void>("clear_log");
+// Writes the log into `directory` (~/Downloads when empty); resolves to the file,
+// e.g. "~/Downloads/creamdeck-log-20261110-120000.log".
+export const exportLog = remote<[directory: string], string>("export_log");
 // Where the export folder picker opens: ~/Downloads, or home without it.
-export const getLogExportDirectory = callable<[], string>("get_log_export_directory");
+export const getLogExportDirectory = remote<[], string>("get_log_export_directory");
 
 export type FrontendLogLevel = "error" | "warning" | "info";
-const logFrontendCall = callable<[level: FrontendLogLevel, message: string], void>("log_frontend");
+const logFrontendCall = remote<[level: FrontendLogLevel, message: string], void>("log_frontend");
 
 export function errorText(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason);
@@ -142,6 +161,8 @@ export interface UpdateInfo {
   current: string;
   latest: string | null;
   os: string;
+  // Games run natively on Windows; on Linux they need Proton and its DLL overrides.
+  platform: "windows" | "linux";
 }
 
-export const getUpdateInfo = callable<[force: boolean], UpdateInfo>("get_update_info");
+export const getUpdateInfo = remote<[force: boolean], UpdateInfo>("get_update_info");

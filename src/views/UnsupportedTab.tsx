@@ -1,9 +1,9 @@
-import { Focusable, Navigation } from "@decky/ui";
-import { Button, C, Icons, Main, PageTitle, StatusCard } from "../components/ui";
+import { Navigation } from "millennium";
+import { Button, C, Focusable, Icons, Main, PageTitle, StatusCard } from "../components/ui";
 import { useTranslations } from "../utils/i18n";
 
 // Shown instead of the tabs while the game has no compatibility tool selected.
-export default function UnsupportedTab({ onRecheck }: { onRecheck: () => void }) {
+export default function UnsupportedTab({ onRecheck, onBack }: { onRecheck: () => void; onBack?: () => void }) {
   const t = useTranslations();
   return <Main>
     <PageTitle>{t.unsupportedTitle}</PageTitle>
@@ -19,7 +19,7 @@ export default function UnsupportedTab({ onRecheck }: { onRecheck: () => void })
     <Focusable flow-children="row" style={{ display: "flex", justifyContent: "flex-end", gap: 10, paddingTop: 12,
       borderTop: `1px solid ${C.line}` }}>
       <Button variant="primary" onClick={onRecheck}>{t.recheckDone}</Button>
-      <Button onClick={() => Navigation.NavigateBack()}>{t.backToGame}</Button>
+      <Button onClick={onBack ?? (() => Navigation.NavigateBack())}>{t.backToGame}</Button>
     </Focusable>
   </Main>;
 }

@@ -7,8 +7,8 @@
 // silently breaks DLC unlocking with no error: the game launches fine because
 // Wine's own real DLL loads instead, the unlocker's hook just never runs.
 //
-// SteamClient.Apps.{Get,Set}AppLaunchOptions (declared in @decky/ui's SteamClient
-// globals) let us read/write the user's launch options directly, so this can be
+// SteamClient.Apps.{Get,Set}AppLaunchOptions (declared in the millennium module's
+// SteamClient globals) let us read/write the user's launch options directly, so this can be
 // applied for them instead of leaving it as a manual instruction.
 
 import { parseLaunchOptions } from "../domain/launchOptionsParser";

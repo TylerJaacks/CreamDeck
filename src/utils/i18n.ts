@@ -4,7 +4,7 @@ import ZH from "../locales/zh-CN";
 import TW from "../locales/zh-TW";
 import type { Translations } from "../locales/en";
 
-// SteamClient is declared globally by @decky/ui (see globals/SteamClient.d.ts).
+// SteamClient is declared globally by the millennium module (see globals/SteamClient.d.ts).
 // GetCurrentLanguage() returns Steam's own short language names ("english",
 // "schinese", "tchinese", ...) — the same setting the user picked in Steam's
 // own Interface settings, which is what "based on user's language setting"
